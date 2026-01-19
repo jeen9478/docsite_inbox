@@ -1,0 +1,33 @@
+from django.db import models
+
+class Document(models.Model):
+
+    TYPE_CHOICES = [('internal','ภายใน'),('external','ภายนอก')]
+    SECRET_CHOICES = [
+        ('normal','ปกติ'),
+        ('secret','ลับ'),
+        ('verysecret','ลับมาก'),
+        ('topsecret','ลับที่สุด')
+    ]
+    URGENCY_CHOICES = [
+        ('normal','ปกติ'),
+        ('urgent','ด่วน'),
+        ('veryurgent','ด่วนมาก'),
+        ('topurgent','ด่วนที่สุด')
+    ]
+
+    doc_no = models.AutoField(primary_key=True)
+    date = models.DateField()
+    subject = models.CharField(max_length=255)
+    from_org = models.CharField(max_length=255)
+    to_org = models.CharField(max_length=255)
+    doc_type = models.CharField(max_length=10, choices=TYPE_CHOICES)
+    secret_level = models.CharField(max_length=12, choices=SECRET_CHOICES)
+    urgency = models.CharField(max_length=12, choices=URGENCY_CHOICES)
+    officer = models.CharField(max_length=100)
+    remark = models.TextField(blank=True)
+
+    file = models.FileField(upload_to='uploads/', null=True, blank=True)
+
+    def __str__(self):
+        return self.subject
