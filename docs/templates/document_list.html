@@ -23,17 +23,58 @@
 <div class="card-body">
 
 <form class="row g-2 mb-3">
-  <div class="col-md-10">
+
+  <!-- ค้นหาข้อความ -->
+  <div class="col-md-4">
     <div class="input-group">
       <span class="input-group-text bg-primary text-white">
         <i class="bi bi-search"></i>
       </span>
-      <input name="q" value="{{q}}" class="form-control" placeholder="ค้นหาเลขรับ / เรื่อง">
+      <input name="q" value="{{ q }}" class="form-control"
+             placeholder="ค้นหาเลขรับ / เรื่อง">
     </div>
   </div>
-  <div class="col-md-2 d-grid">
-    <button class="btn btn-primary">ค้นหา</button>
+
+  <!-- แผนก -->
+  <div class="col-md-3">
+    <select name="department" class="form-select">
+      <option value="">-- ทุกแผนก --</option>
+      {% for dep in departments %}
+      <option value="{{ dep }}"
+        {% if dep == department %}selected{% endif %}>
+        {{ dep }}
+      </option>
+      {% endfor %}
+    </select>
   </div>
+
+  <!-- ชั้นความลับ -->
+  <div class="col-md-2">
+    <select name="secret" class="form-select">
+      <option value="">-- ความลับทั้งหมด --</option>
+      <option value="สูง" {% if secret == "สูง" %}selected{% endif %}>สูง</option>
+      <option value="กลาง" {% if secret == "กลาง" %}selected{% endif %}>กลาง</option>
+      <option value="ต่ำ" {% if secret == "ต่ำ" %}selected{% endif %}>ต่ำ</option>
+    </select>
+  </div>
+
+  <!-- ความด่วน -->
+  <div class="col-md-2">
+    <select name="urgency" class="form-select">
+      <option value="">-- ความด่วนทั้งหมด --</option>
+      <option value="ด่วนมาก" {% if urgency == "ด่วนมาก" %}selected{% endif %}>ด่วนมาก</option>
+      <option value="ด่วน" {% if urgency == "ด่วน" %}selected{% endif %}>ด่วน</option>
+      <option value="ปกติ" {% if urgency == "ปกติ" %}selected{% endif %}>ปกติ</option>
+    </select>
+  </div>
+
+  <!-- ปุ่มค้นหา -->
+  <div class="col-md-1 d-grid">
+    <button class="btn btn-primary">
+      ค้นหา
+    </button>
+  </div>
+
 </form>
 
 <div class="table-responsive">
@@ -75,7 +116,7 @@
 </span>
 </td>
 
-<td class="text-center">
+<!-- <td class="text-center">
 {% if d.file %}
 <a href="{{d.file.url}}" target="_blank" class="btn btn-outline-secondary btn-sm">
 📎 เปิดไฟล์
@@ -83,7 +124,26 @@
 {% else %}
 <span class="text-muted">-</span>
 {% endif %}
+</td> -->
+
+<td class="text-center">
+{% if d.file %}
+  <div class="btn-group btn-group-sm">
+    <a href="{{ d.file.url }}" target="_blank"
+       class="btn btn-outline-secondary">
+      📎 เปิด
+    </a>
+
+    <a href="{% url 'download_file' d.doc_no %}"
+      class="btn btn-outline-primary">
+      ⬇ ดาวน์โหลด
+    </a>
+  </div>
+{% else %}
+  <span class="text-muted">-</span>
+{% endif %}
 </td>
+
 
 <td class="text-center">
 <div class="btn-group btn-group-sm">
@@ -99,6 +159,23 @@
 <td colspan="7" class="text-center text-muted py-4">
 ไม่มีข้อมูลหนังสือ
 </td>
+</tr>
+{% endfor %}
+{% for file in files %}
+<tr>
+    <td>{{ file.name }}</td>
+    <td>{{ file.created_at }}</td>
+    <td>
+        <!-- 🔴 วางตรงนี้ -->
+        <form action="{% url 'delete_file' file.id %}" method="post"
+              onsubmit="return confirm('คุณต้องการลบไฟล์นี้จริงหรือไม่ ?');"
+              style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger btn-sm">
+                ลบไฟล์
+            </button>
+        </form>
+    </td>
 </tr>
 {% endfor %}
 </tbody>

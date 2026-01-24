@@ -21,6 +21,8 @@ class Document(models.Model):
     subject = models.CharField(max_length=255)
     from_org = models.CharField(max_length=255)
     to_org = models.CharField(max_length=255)
+    department = models.CharField(max_length=100)
+    urgency = models.CharField(max_length=20)
     doc_type = models.CharField(max_length=10, choices=TYPE_CHOICES)
     secret_level = models.CharField(max_length=12, choices=SECRET_CHOICES)
     urgency = models.CharField(max_length=12, choices=URGENCY_CHOICES)
