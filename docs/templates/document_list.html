@@ -34,7 +34,23 @@
              placeholder="ค้นหาเลขรับ / เรื่อง">
     </div>
   </div>
+  
+  <div class="col-md-2">
+    <input type="date"
+          name="start_date"
+          value="{{ start_date }}"
+          class="form-control"
+          placeholder="วันที่เริ่มต้น">
+  </div>
 
+  <!-- วันที่สิ้นสุด -->
+  <div class="col-md-2">
+    <input type="date"
+          name="end_date"
+          value="{{ end_date }}"
+          class="form-control"
+          placeholder="วันที่สิ้นสุด">
+  </div>
   <!-- แผนก -->
   <div class="col-md-3">
     <select name="department" class="form-select">
@@ -96,42 +112,33 @@
 <tr>
 <td class="text-center fw-bold">{{d.doc_no}}</td>
 <td>{{d.subject}}</td>
-<td class="text-center">{{d.doc_type}}</td>
+<td class="text-center">{{ d.get_doc_type_display }}</td>
 
 <td class="text-center">
-<span class="badge rounded-pill 
-{% if d.secret_level == 'สูง' %} bg-danger
-{% elif d.secret_level == 'กลาง' %} bg-warning text-dark
+<span class="badge rounded-pill
+{% if d.secret_level == 'verysecret' %} bg-danger
+{% elif d.secret_level == 'secret' %} bg-warning text-dark
 {% else %} bg-success {% endif %}">
-{{d.secret_level}}
+{{ d.get_secret_level_display }}
 </span>
 </td>
 
 <td class="text-center">
-<span class="badge rounded-pill 
-{% if d.urgency == 'ด่วนมาก' %} bg-danger
-{% elif d.urgency == 'ด่วน' %} bg-warning text-dark
+<span class="badge rounded-pill
+{% if d.urgency == 'veryurgent' %} bg-danger
+{% elif d.urgency == 'urgent' %} bg-warning text-dark
 {% else %} bg-secondary {% endif %}">
-{{d.urgency}}
+{{ d.get_urgency_display }}
 </span>
 </td>
 
-<!-- <td class="text-center">
-{% if d.file %}
-<a href="{{d.file.url}}" target="_blank" class="btn btn-outline-secondary btn-sm">
-📎 เปิดไฟล์
-</a>
-{% else %}
-<span class="text-muted">-</span>
-{% endif %}
-</td> -->
 
 <td class="text-center">
 {% if d.file %}
   <div class="btn-group btn-group-sm">
     <a href="{{ d.file.url }}" target="_blank"
        class="btn btn-outline-secondary">
-      📎 เปิด
+       เปิด
     </a>
 
     <a href="{% url 'download_file' d.doc_no %}"

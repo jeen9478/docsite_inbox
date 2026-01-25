@@ -5,11 +5,47 @@ from .forms import DocumentForm
 from django.db.models import Q
 import os
 from django.http import FileResponse, Http404
+from django.shortcuts import render
+
 
 def home(request):
+    docs = Document.objects.all()
+
     q = request.GET.get('q', '')
-    docs = Document.objects.filter(subject__icontains=q)
-    return render(request, 'document_list.html', {'docs': docs, 'q': q})
+    department = request.GET.get('department', '')
+    secret = request.GET.get('secret', '')
+    urgency = request.GET.get('urgency', '')
+    start_date = request.GET.get('start_date', '')
+    end_date = request.GET.get('end_date', '')
+
+    if q:
+        docs = docs.filter(subject__icontains=q) | docs.filter(doc_no__icontains=q)
+
+    if department:
+        docs = docs.filter(department=department)
+
+    if secret:
+        docs = docs.filter(secret_level=secret)
+
+    if urgency:
+        docs = docs.filter(urgency=urgency)
+
+    # ⭐ กรองช่วงวันที่
+    if start_date:
+        docs = docs.filter(received_date__gte=start_date)
+
+    if end_date:
+        docs = docs.filter(received_date__lte=end_date)
+
+    return render(request, 'document_list.html', {
+        'docs': docs,
+        'q': q,
+        'department': department,
+        'secret': secret,
+        'urgency': urgency,
+        'start_date': start_date,
+        'end_date': end_date,
+    })
 
 def document_detail(request, pk):
     doc = get_object_or_404(Document, pk=pk)

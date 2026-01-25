@@ -16,7 +16,7 @@ class Document(models.Model):
         ('topurgent','ด่วนที่สุด')
     ]
 
-    doc_no = models.AutoField(primary_key=True)
+    doc_no = models.CharField(max_length=50)
     date = models.DateField()
     subject = models.CharField(max_length=255)
     from_org = models.CharField(max_length=255)

@@ -22,7 +22,46 @@
 <form method="post" enctype="multipart/form-data">
 {% csrf_token %}
 
-{{ form.as_p }}
+<div class="mb-3">
+  <label class="form-label fw-bold">เลขที่หนังสือรับ</label>
+  {{ form.doc_no }}
+</div>
+
+<div class="mb-3">
+  <label class="form-label fw-bold">เรื่อง</label>
+  {{ form.subject }}
+</div>
+
+<div class="mb-3">
+  <label class="form-label fw-bold">ประเภทหนังสือ</label>
+  {{ form.doc_type }}
+</div>
+
+<div class="mb-3">
+  <label class="form-label fw-bold">แผนก / ฝ่าย</label>
+  {{ form.department }}
+</div>
+
+<div class="mb-3">
+  <label class="form-label fw-bold">ชั้นความลับ</label>
+  {{ form.secret_level }}
+</div>
+
+<div class="mb-3">
+  <label class="form-label fw-bold">ระดับความด่วน</label>
+  {{ form.urgency }}
+</div>
+
+<div class="mb-3">
+  <label class="form-label fw-bold">วันที่</label>
+  {{ form.date }}
+</div>
+
+<div class="mb-3">
+  <label class="form-label fw-bold">ไฟล์เอกสาร</label>
+  {{ form.file }}
+</div>
+
 
 <div class="mt-3">
 <button class="btn btn-success">💾 บันทึกข้อมูล</button>
