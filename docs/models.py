@@ -16,17 +16,17 @@ class Document(models.Model):
         ('topurgent','ด่วนที่สุด')
     ]
 
-    doc_no = models.CharField(max_length=50)
+    doc_no = models.CharField(primary_key=True, max_length=50,unique=True)
     date = models.DateField()
+    from_org = models.CharField(max_length=255, blank=True)
+    to_org = models.CharField(max_length=255, blank=True)
+    officer = models.CharField(max_length=100, blank=True)
     subject = models.CharField(max_length=255)
-    from_org = models.CharField(max_length=255)
-    to_org = models.CharField(max_length=255)
     department = models.CharField(max_length=100)
     urgency = models.CharField(max_length=20)
     doc_type = models.CharField(max_length=10, choices=TYPE_CHOICES)
     secret_level = models.CharField(max_length=12, choices=SECRET_CHOICES)
     urgency = models.CharField(max_length=12, choices=URGENCY_CHOICES)
-    officer = models.CharField(max_length=100)
     remark = models.TextField(blank=True)
 
     file = models.FileField(upload_to='uploads/', null=True, blank=True)
