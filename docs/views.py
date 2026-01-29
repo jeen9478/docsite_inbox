@@ -1,12 +1,96 @@
 from django.db.models import Q
 from django.shortcuts import render, redirect, get_object_or_404
-from .models import Document
 from .forms import DocumentForm
-from django.db.models import Q
 import os
 from django.http import FileResponse, Http404
+from django.contrib.auth.decorators import login_required
+from .models import Document, Signature, DocumentRoute, DocumentFlow, Notification
 from django.shortcuts import render
 
+@login_required
+def inbox(request):
+    my_dept = request.user.profile.department
+
+    routes = DocumentRoute.objects.filter(
+        department=my_dept
+    ).select_related('document')
+
+    return render(request, 'inbox.html', {
+        'routes': routes
+    })
+
+def send_to_director(request, doc_no):
+    doc = get_object_or_404(Document, doc_no=doc_no)
+
+    doc.status = 'waiting'
+    doc.save()
+
+    # แจ้งเตือนผอ.
+    director = User.objects.get(username='director')
+
+    Notification.objects.create(
+        user=director,
+        message=f'มีเอกสาร {doc.doc_no} รอพิจารณา'
+    )
+
+    return redirect('document_detail', doc_no=doc.doc_no)
+
+def sign_document(request, doc_no):
+    doc = get_object_or_404(Document, doc_no=doc_no)
+
+    Signature.objects.create(
+        document=doc,
+        signer=request.user,
+        signature_image=request.FILES['signature'],
+        comment=request.POST.get('comment','')
+    )
+
+    doc.status = 'signed'
+    doc.save()
+
+    # แจ้งผู้สร้าง
+    Notification.objects.create(
+        user=doc.created_by,
+        message=f'เอกสาร {doc.doc_no} ผอ.ลงนามแล้ว'
+    )
+
+    return redirect('document_detail', doc_no=doc.doc_no)
+
+def forward_document(request, doc_no):
+    doc = get_object_or_404(Document, doc_no=doc_no)
+    to_dept = request.POST['department']
+
+    DocumentFlow.objects.create(
+        document=doc,
+        from_department=doc.department,
+        to_department=to_dept,
+        sent_by=request.user,
+        comment=request.POST.get('comment','')
+    )
+
+    DocumentRoute.objects.create(
+        document=doc,
+        department=to_dept
+    )
+
+    doc.status = 'forwarded'
+    doc.save()
+
+    # แจ้งคนในแผนกปลายทาง
+    users = User.objects.filter(profile__department=to_dept)
+    for u in users:
+        Notification.objects.create(
+            user=u,
+            message=f'มีเอกสารเข้าใหม่ {doc.doc_no}'
+        )
+
+    return redirect('document_detail', doc_no=doc.doc_no)
+
+def receive_document(request, route_id):
+    route = get_object_or_404(DocumentRoute, id=route_id)
+    route.received = True
+    route.received_at = timezone.now()
+    route.save()
 
 def home(request):
     docs = Document.objects.all()
@@ -30,7 +114,7 @@ def home(request):
     if urgency:
         docs = docs.filter(urgency=urgency)
 
-    # ⭐ กรองช่วงวันที่
+    # กรองช่วงวันที่
     if start_date:
         docs = docs.filter(received_date__gte=start_date)
 
