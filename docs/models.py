@@ -39,6 +39,9 @@ class Document(models.Model):
     from_org = models.CharField(max_length=255, blank=True)
     to_org = models.CharField(max_length=255, blank=True)
     officer = models.CharField(max_length=100, blank=True)
+    sender = models.CharField(max_length=255)         # ผู้ส่ง
+    created_at = models.DateTimeField(auto_now_add=True)  # วันที่ส่ง
+    is_accepted = models.BooleanField(default=False)  # สถานะตอบรับ
     subject = models.CharField(max_length=255)
     department = models.CharField(max_length=100)
     doc_type = models.CharField(max_length=10, choices=TYPE_CHOICES)

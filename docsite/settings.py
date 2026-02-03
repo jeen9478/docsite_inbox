@@ -120,6 +120,7 @@ STATIC_URL = 'static/'
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-LOGIN_URL = '/accounts/login/'
-LOGIN_REDIRECT_URL = '/redirect/'
-LOGOUT_REDIRECT_URL = '/accounts/login/'
+LOGIN_URL = '/login/'
+LOGIN_REDIRECT_URL = '/inbox/'
+LOGOUT_REDIRECT_URL = '/login/'
+

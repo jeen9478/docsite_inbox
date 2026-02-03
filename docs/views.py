@@ -8,6 +8,13 @@ from .models import Document, Signature, DocumentRoute, DocumentFlow, Notificati
 from django.shortcuts import render
 
 @login_required
+def document_list(request):
+    documents = Document.objects.all()
+    return render(request, 'document_list.html', {
+        'documents': documents
+    })
+
+@login_required
 def inbox(request):
     my_dept = request.user.profile.department
 
@@ -92,74 +99,83 @@ def receive_document(request, route_id):
     route.received_at = timezone.now()
     route.save()
 
-def home(request):
-    docs = Document.objects.all()
+# def home(request):
+#     docs = Document.objects.all()
 
-    q = request.GET.get('q', '')
-    department = request.GET.get('department', '')
-    secret = request.GET.get('secret', '')
-    urgency = request.GET.get('urgency', '')
-    start_date = request.GET.get('start_date', '')
-    end_date = request.GET.get('end_date', '')
+#     q = request.GET.get('q', '')
+#     department = request.GET.get('department', '')
+#     secret = request.GET.get('secret', '')
+#     urgency = request.GET.get('urgency', '')
+#     start_date = request.GET.get('start_date', '')
+#     end_date = request.GET.get('end_date', '')
 
-    if q:
-        docs = docs.filter(subject__icontains=q) | docs.filter(doc_no__icontains=q)
+#     if q:
+#         docs = docs.filter(subject__icontains=q) | docs.filter(doc_no__icontains=q)
 
-    if department:
-        docs = docs.filter(department=department)
+#     if department:
+#         docs = docs.filter(department=department)
 
-    if secret:
-        docs = docs.filter(secret_level=secret)
+#     if secret:
+#         docs = docs.filter(secret_level=secret)
 
-    if urgency:
-        docs = docs.filter(urgency=urgency)
+#     if urgency:
+#         docs = docs.filter(urgency=urgency)
 
-    # กรองช่วงวันที่
-    if start_date:
-        docs = docs.filter(received_date__gte=start_date)
+#     # กรองช่วงวันที่
+#     if start_date:
+#         docs = docs.filter(received_date__gte=start_date)
 
-    if end_date:
-        docs = docs.filter(received_date__lte=end_date)
+#     if end_date:
+#         docs = docs.filter(received_date__lte=end_date)
 
-    return render(request, 'document_list.html', {
-        'docs': docs,
-        'q': q,
-        'department': department,
-        'secret': secret,
-        'urgency': urgency,
-        'start_date': start_date,
-        'end_date': end_date,
-    })
+#     return render(request, 'document_list.html', {
+#         'docs': docs,
+#         'q': q,
+#         'department': department,
+#         'secret': secret,
+#         'urgency': urgency,
+#         'start_date': start_date,
+#         'end_date': end_date,
+#     })
 
 def document_detail(request, pk):
     doc = get_object_or_404(Document, pk=pk)
     return render(request, 'document_detail.html', {'doc': doc})
 
 def document_add(request):
+    print(">>> เข้า document_add แล้ว <<<")
+
     if request.method == "POST":
         form = DocumentForm(request.POST, request.FILES)
         if form.is_valid():
             form.save()
-            return redirect('/')
+            return redirect('inbox_dashboard')
     else:
         form = DocumentForm()
+
     return render(request, 'document_add.html', {'form': form})
 
 def document_delete(request, pk):
     doc = get_object_or_404(Document, pk=pk)
     doc.delete()
-    return redirect('/')
+    return redirect('document_list')
 
 def document_edit(request, pk):
     doc = get_object_or_404(Document, pk=pk)
+
     if request.method == "POST":
         form = DocumentForm(request.POST, request.FILES, instance=doc)
         if form.is_valid():
             form.save()
-            return redirect('/')
+            return redirect('detail', pk=doc.pk)
     else:
         form = DocumentForm(instance=doc)
-    return render(request, 'document_edit.html', {'form': form})
+
+    return render(request, 'document_edit.html', {
+        'form': form,
+        'doc': doc,   # ✅ ต้องส่งตัวนี้
+    })
+
 
 def doc_list(request):
     q = request.GET.get('q', '')
@@ -215,3 +231,24 @@ def download_file(request, doc_no):
         as_attachment=True,
         filename=file_name
     )
+
+from django.shortcuts import render
+from .models import Document
+
+def inbox_dashboard(request):
+    documents = Document.objects.all().order_by('-created_at')
+
+    total_docs = documents.count()
+    accepted_docs = documents.filter(is_accepted=True).count()
+    pending_docs = documents.filter(is_accepted=False).count()
+
+    context = {
+        'documents': documents,
+        'total_docs': total_docs,
+        'accepted_docs': accepted_docs,
+        'pending_docs': pending_docs,
+    }
+    return render(request, 'inbox_dashboard.html', context)
+
+def director_dashboard(request):
+    return render(request, 'director_dashboard.html')
