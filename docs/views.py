@@ -1,11 +1,15 @@
+import os
 from django.db.models import Q
 from django.shortcuts import render, redirect, get_object_or_404
-from .forms import DocumentForm
-import os
 from django.http import FileResponse, Http404
 from django.contrib.auth.decorators import login_required
-from .models import Document, Signature, DocumentRoute, DocumentFlow, Notification
-from django.shortcuts import render
+from django.contrib.auth.models import User
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from .forms import DocumentForm
+from .models import Document, Signature, DocumentRoute, DocumentFlow, Notification, Department
+
 
 @login_required
 def document_list(request):
@@ -13,6 +17,7 @@ def document_list(request):
     return render(request, 'document_list.html', {
         'documents': documents
     })
+
 
 @login_required
 def inbox(request):
@@ -26,22 +31,30 @@ def inbox(request):
         'routes': routes
     })
 
+
+@login_required
+@require_POST
 def send_to_director(request, doc_no):
     doc = get_object_or_404(Document, doc_no=doc_no)
 
     doc.status = 'waiting'
     doc.save()
 
-    # แจ้งเตือนผอ.
-    director = User.objects.get(username='director')
+    # แจ้งเตือนผอ. (ถ้ามี user ชื่อ director)
+    try:
+        director = User.objects.get(username='director')
+        Notification.objects.create(
+            user=director,
+            message=f'มีเอกสาร {doc.doc_no} รอพิจารณา'
+        )
+    except User.DoesNotExist:
+        pass
 
-    Notification.objects.create(
-        user=director,
-        message=f'มีเอกสาร {doc.doc_no} รอพิจารณา'
-    )
+    return redirect('detail', pk=doc.doc_no)
 
-    return redirect('document_detail', doc_no=doc.doc_no)
 
+@login_required
+@require_POST
 def sign_document(request, doc_no):
     doc = get_object_or_404(Document, doc_no=doc_no)
 
@@ -49,20 +62,24 @@ def sign_document(request, doc_no):
         document=doc,
         signer=request.user,
         signature_image=request.FILES['signature'],
-        comment=request.POST.get('comment','')
+        comment=request.POST.get('comment', '')
     )
 
     doc.status = 'signed'
     doc.save()
 
     # แจ้งผู้สร้าง
-    Notification.objects.create(
-        user=doc.created_by,
-        message=f'เอกสาร {doc.doc_no} ผอ.ลงนามแล้ว'
-    )
+    if doc.created_by:
+        Notification.objects.create(
+            user=doc.created_by,
+            message=f'เอกสาร {doc.doc_no} ผอ.ลงนามแล้ว'
+        )
 
-    return redirect('document_detail', doc_no=doc.doc_no)
+    return redirect('detail', pk=doc.doc_no)
 
+
+@login_required
+@require_POST
 def forward_document(request, doc_no):
     doc = get_object_or_404(Document, doc_no=doc_no)
     to_dept = request.POST['department']
@@ -72,7 +89,7 @@ def forward_document(request, doc_no):
         from_department=doc.department,
         to_department=to_dept,
         sent_by=request.user,
-        comment=request.POST.get('comment','')
+        comment=request.POST.get('comment', '')
     )
 
     DocumentRoute.objects.create(
@@ -91,75 +108,53 @@ def forward_document(request, doc_no):
             message=f'มีเอกสารเข้าใหม่ {doc.doc_no}'
         )
 
-    return redirect('document_detail', doc_no=doc.doc_no)
+    return redirect('detail', pk=doc.doc_no)
 
+
+@login_required
+@require_POST
 def receive_document(request, route_id):
     route = get_object_or_404(DocumentRoute, id=route_id)
     route.received = True
     route.received_at = timezone.now()
     route.save()
+    return redirect('dept_inbox')
 
-# def home(request):
-#     docs = Document.objects.all()
 
-#     q = request.GET.get('q', '')
-#     department = request.GET.get('department', '')
-#     secret = request.GET.get('secret', '')
-#     urgency = request.GET.get('urgency', '')
-#     start_date = request.GET.get('start_date', '')
-#     end_date = request.GET.get('end_date', '')
-
-#     if q:
-#         docs = docs.filter(subject__icontains=q) | docs.filter(doc_no__icontains=q)
-
-#     if department:
-#         docs = docs.filter(department=department)
-
-#     if secret:
-#         docs = docs.filter(secret_level=secret)
-
-#     if urgency:
-#         docs = docs.filter(urgency=urgency)
-
-#     # กรองช่วงวันที่
-#     if start_date:
-#         docs = docs.filter(received_date__gte=start_date)
-
-#     if end_date:
-#         docs = docs.filter(received_date__lte=end_date)
-
-#     return render(request, 'document_list.html', {
-#         'docs': docs,
-#         'q': q,
-#         'department': department,
-#         'secret': secret,
-#         'urgency': urgency,
-#         'start_date': start_date,
-#         'end_date': end_date,
-#     })
-
+@login_required
 def document_detail(request, pk):
     doc = get_object_or_404(Document, pk=pk)
-    return render(request, 'document_detail.html', {'doc': doc})
+    departments = Department.objects.all()
+    return render(request, 'document_detail.html', {
+        'doc': doc,
+        'departments': departments,
+    })
 
+
+@login_required
 def document_add(request):
-    print(">>> เข้า document_add แล้ว <<<")
-
     if request.method == "POST":
         form = DocumentForm(request.POST, request.FILES)
         if form.is_valid():
-            form.save()
+            doc = form.save(commit=False)
+            doc.created_by = request.user
+            doc.save()
             return redirect('inbox_dashboard')
     else:
         form = DocumentForm()
 
     return render(request, 'document_add.html', {'form': form})
 
+
+@login_required
+@require_POST
 def document_delete(request, pk):
     doc = get_object_or_404(Document, pk=pk)
     doc.delete()
     return redirect('document_list')
 
+
+@login_required
 def document_edit(request, pk):
     doc = get_object_or_404(Document, pk=pk)
 
@@ -173,10 +168,11 @@ def document_edit(request, pk):
 
     return render(request, 'document_edit.html', {
         'form': form,
-        'doc': doc,   # ✅ ต้องส่งตัวนี้
+        'doc': doc,
     })
 
 
+@login_required
 def doc_list(request):
     q = request.GET.get('q', '')
     department = request.GET.get('department', '')
@@ -214,11 +210,10 @@ def doc_list(request):
     }
     return render(request, 'doc_list.html', context)
 
+
+@login_required
 def download_file(request, doc_no):
-    try:
-        doc = Document.objects.get(doc_no=doc_no)
-    except Document.DoesNotExist:
-        raise Http404("ไม่พบเอกสาร")
+    doc = get_object_or_404(Document, doc_no=doc_no)
 
     if not doc.file:
         raise Http404("ไม่พบไฟล์")
@@ -232,9 +227,8 @@ def download_file(request, doc_no):
         filename=file_name
     )
 
-from django.shortcuts import render
-from .models import Document
 
+@login_required
 def inbox_dashboard(request):
     documents = Document.objects.all().order_by('-created_at')
 
@@ -242,13 +236,37 @@ def inbox_dashboard(request):
     accepted_docs = documents.filter(is_accepted=True).count()
     pending_docs = documents.filter(is_accepted=False).count()
 
+    # การแจ้งเตือนของผู้ใช้ปัจจุบัน
+    notifications = Notification.objects.filter(
+        user=request.user, is_read=False
+    ).order_by('-created_at')
+
     context = {
         'documents': documents,
         'total_docs': total_docs,
         'accepted_docs': accepted_docs,
         'pending_docs': pending_docs,
+        'notifications': notifications,
     }
     return render(request, 'inbox_dashboard.html', context)
 
+
+@login_required
 def director_dashboard(request):
-    return render(request, 'director_dashboard.html')
+    waiting_docs = Document.objects.filter(status='waiting').order_by('-created_at')
+    signed_docs = Document.objects.filter(status='signed').order_by('-created_at')
+
+    context = {
+        'waiting_docs': waiting_docs,
+        'signed_docs': signed_docs,
+    }
+    return render(request, 'director_dashboard.html', context)
+
+
+@login_required
+@require_POST
+def mark_notification_read(request, notif_id):
+    notif = get_object_or_404(Notification, id=notif_id, user=request.user)
+    notif.is_read = True
+    notif.save()
+    return redirect('inbox_dashboard')

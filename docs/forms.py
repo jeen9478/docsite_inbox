@@ -9,6 +9,7 @@ class DocumentForm(forms.ModelForm):
             'doc_no',
             'date',
             'subject',
+            'sender',
             'from_org',
             'to_org',
             'department',
@@ -24,6 +25,7 @@ class DocumentForm(forms.ModelForm):
             'doc_no': 'เลขที่หนังสือรับ',
             'date': 'วันที่รับหนังสือ',
             'subject': 'เรื่อง',
+            'sender': 'ผู้ส่ง',
             'from_org': 'จากหน่วยงาน',
             'to_org': 'ถึงหน่วยงาน',
             'department': 'แผนก / ฝ่าย',
@@ -38,6 +40,7 @@ class DocumentForm(forms.ModelForm):
         widgets = {
             'doc_no': forms.TextInput(attrs={'class': 'form-control'}),
             'subject': forms.TextInput(attrs={'class': 'form-control'}),
+            'sender': forms.TextInput(attrs={'class': 'form-control'}),
             'from_org': forms.TextInput(attrs={'class': 'form-control'}),
             'to_org': forms.TextInput(attrs={'class': 'form-control'}),
             'department': forms.TextInput(attrs={'class': 'form-control'}),

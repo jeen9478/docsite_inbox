@@ -1,43 +1,163 @@
-<!DOCTYPE html>
-<html lang="th">
-<head>
-<meta charset="UTF-8">
-<title>รายละเอียดเอกสาร</title>
+{% extends 'base.html' %}
+{% block title %}รายละเอียดเอกสาร{% endblock %}
 
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+{% block content %}
 
-</head>
-<body class="bg-light">
-
-<div class="container mt-4">
 <div class="card shadow-sm">
 
 <div class="card-header bg-primary text-white">
-📄 รายละเอียดเอกสารเลขรับ {{doc.doc_no}}
+    📄 รายละเอียดเอกสารเลขรับ {{ doc.doc_no }}
 </div>
 
 <div class="card-body">
 
 <table class="table table-bordered">
-<tr><th width="200">เรื่อง</th><td>{{doc.subject}}</td></tr>
-<tr><th>ประเภท</th><td>{{doc.doc_type}}</td></tr>
-<tr><th>ระดับความลับ</th><td>{{doc.secret_level}}</td></tr>
-<tr><th>ระดับความด่วน</th><td>{{doc.urgency}}</td></tr>
-<tr><th>ไฟล์แนบ</th>
-<td>
-{% if doc.file %}
-<a href="{{doc.file.url}}" target="_blank" class="btn btn-outline-secondary btn-sm">เปิดไฟล์</a>
-{% else %}-{% endif %}
-</td>
-</tr>
+    <tr><th width="200">เลขรับ</th><td>{{ doc.doc_no }}</td></tr>
+    <tr><th>เรื่อง</th><td>{{ doc.subject }}</td></tr>
+    <tr><th>ผู้ส่ง</th><td>{{ doc.sender|default:"-" }}</td></tr>
+    <tr><th>จากหน่วยงาน</th><td>{{ doc.from_org|default:"-" }}</td></tr>
+    <tr><th>ถึงหน่วยงาน</th><td>{{ doc.to_org|default:"-" }}</td></tr>
+    <tr><th>แผนก</th><td>{{ doc.department }}</td></tr>
+    <tr><th>ประเภท</th><td>{{ doc.get_doc_type_display }}</td></tr>
+    <tr><th>ระดับความลับ</th><td>{{ doc.get_secret_level_display }}</td></tr>
+    <tr><th>ระดับความด่วน</th><td>{{ doc.get_urgency_display }}</td></tr>
+    <tr><th>วันที่</th><td>{{ doc.date|date:"d/m/Y" }}</td></tr>
+    <tr><th>เจ้าหน้าที่</th><td>{{ doc.officer|default:"-" }}</td></tr>
+    <tr><th>หมายเหตุ</th><td>{{ doc.remark|default:"-" }}</td></tr>
+    <tr>
+        <th>สถานะ</th>
+        <td>
+            <span class="badge
+            {% if doc.status == 'signed' %} bg-success
+            {% elif doc.status == 'waiting' %} bg-warning text-dark
+            {% elif doc.status == 'forwarded' %} bg-info
+            {% else %} bg-secondary {% endif %}">
+            {{ doc.get_status_display }}
+            </span>
+        </td>
+    </tr>
+    <tr>
+        <th>ไฟล์แนบ</th>
+        <td>
+        {% if doc.file %}
+            <a href="{{ doc.file.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">เปิดไฟล์</a>
+            <a href="{% url 'download_file' doc.doc_no %}" class="btn btn-outline-primary btn-sm">⬇ ดาวน์โหลด</a>
+        {% else %}-{% endif %}
+        </td>
+    </tr>
 </table>
 
-<a href="{% url 'inbox_dashboard' %}" class="btn btn-secondary">← กลับหน้าแรก</a>
+<!-- ลายเซ็น -->
+{% if doc.signature %}
+<div class="alert alert-success">
+    <strong>ลงนามแล้วโดย:</strong> {{ doc.signature.signer.username }}
+    เมื่อ {{ doc.signature.signed_at|date:"d/m/Y H:i" }}
+    {% if doc.signature.comment %}
+    <br><strong>ความเห็น:</strong> {{ doc.signature.comment }}
+    {% endif %}
+</div>
+{% endif %}
+
+<hr>
+
+<!-- Workflow Actions -->
+<div class="d-flex gap-2 flex-wrap">
+
+    <!-- ปุ่มกลับ -->
+    <a href="{% url 'inbox_dashboard' %}" class="btn btn-secondary">← กลับหน้าแรก</a>
+    <a href="{% url 'edit' pk=doc.doc_no %}" class="btn btn-warning">✏️ แก้ไข</a>
+
+    <!-- ส่ง ผอ. (เฉพาะสถานะ draft) -->
+    {% if doc.status == 'draft' %}
+    <form method="post" action="{% url 'send_to_director' doc.doc_no %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary"
+                onclick="return confirm('ส่งเอกสารให้ ผอ.พิจารณา?')">
+            📤 ส่ง ผอ.พิจารณา
+        </button>
+    </form>
+    {% endif %}
+
+    <!-- ลงนาม (เฉพาะสถานะ waiting) -->
+    {% if doc.status == 'waiting' %}
+    <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#signModal">
+        ✍️ ลงนาม
+    </button>
+    {% endif %}
+
+    <!-- ส่งต่อแผนก (เฉพาะสถานะ signed) -->
+    {% if doc.status == 'signed' %}
+    <button type="button" class="btn btn-info" data-bs-toggle="modal" data-bs-target="#forwardModal">
+        📨 ส่งต่อแผนก
+    </button>
+    {% endif %}
+
+</div>
 
 </div>
 </div>
+
+<!-- Modal: ลงนาม -->
+<div class="modal fade" id="signModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+    <form method="post" action="{% url 'sign_document' doc.doc_no %}" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="modal-header">
+        <h5 class="modal-title">✍️ ลงนามเอกสาร</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+    </div>
+    <div class="modal-body">
+        <div class="mb-3">
+            <label class="form-label">ภาพลายเซ็น</label>
+            <input type="file" name="signature" class="form-control" required accept="image/*">
+        </div>
+        <div class="mb-3">
+            <label class="form-label">ความเห็น</label>
+            <textarea name="comment" class="form-control" rows="3"></textarea>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+        <button type="submit" class="btn btn-success">ลงนาม</button>
+    </div>
+    </form>
+</div>
+</div>
 </div>
 
-</body>
-</html>
+<!-- Modal: ส่งต่อแผนก -->
+<div class="modal fade" id="forwardModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+    <form method="post" action="{% url 'forward_document' doc.doc_no %}">
+    {% csrf_token %}
+    <div class="modal-header">
+        <h5 class="modal-title">📨 ส่งต่อแผนก</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+    </div>
+    <div class="modal-body">
+        <div class="mb-3">
+            <label class="form-label">เลือกแผนก</label>
+            <select name="department" class="form-select" required>
+                <option value="">-- เลือกแผนก --</option>
+                {% for dept in departments %}
+                <option value="{{ dept.name }}">{{ dept.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">ความเห็น</label>
+            <textarea name="comment" class="form-control" rows="3"></textarea>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+        <button type="submit" class="btn btn-info">ส่งต่อ</button>
+    </div>
+    </form>
+</div>
+</div>
+</div>
+
+{% endblock %}
